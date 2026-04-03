@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>GPS to ThingSpeak</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { font-family: sans-serif; text-align: center; padding: 20px; background: #f0f0f0; }
+        #status { font-weight: bold; color: blue; margin: 20px; }
+        button { padding: 15px 30px; font-size: 18px; cursor: pointer; background: #28a745; color: white; border: none; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <h2>📍 Accident System GPS</h2>
+    <div id="status">Ready to Start</div>
+    <button onclick="startTracking()">Start Live Tracking</button>
+    <p id="coords">Lat: -- | Lon: --</p>
+
+    <script>
+        const TS_WRITE_KEY = "YOUR_THINGSPEAK_WRITE_KEY"; // REPLACE THIS
+
+        function startTracking() {
+            if (navigator.geolocation) {
+                document.getElementById('status').innerText = "Tracking Active...";
+                // Get location every 15 seconds
+                navigator.geolocation.watchPosition(sendToThingSpeak, showError, {
+                    enableHighAccuracy: true,
+                    maximumAge: 10000
+                });
+            } else {
+                alert("Geolocation not supported by this browser.");
+            }
+        }
+
+        function sendToThingSpeak(position) {
+            let lat = position.coords.latitude;
+            let lon = position.coords.longitude;
+            
+            document.getElementById('coords').innerText = `Lat: ${lat.toFixed(6)} | Lon: ${lon.toFixed(6)}`;
+
+            // Send to ThingSpeak via HTTP GET
+            let url = `https://api.thingspeak.com/update?api_key=${TS_WRITE_KEY}&field1=${lat}&field2=${lon}`;
+            
+            fetch(url)
+                .then(response => {
+                    console.log("Sent to ThingSpeak!");
+                    document.getElementById('status').style.color = "green";
+                    document.getElementById('status').innerText = "Data Synced ✅";
+                })
+                .catch(err => {
+                    console.error(err);
+                    document.getElementById('status').style.color = "red";
+                    document.getElementById('status').innerText = "Sync Failed ❌";
+                });
+        }
+
+        function showError(error) {
+            document.getElementById('status').innerText = "Error: " + error.message;
+        }
+    </script>
+</body>
+</html>
