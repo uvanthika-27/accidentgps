@@ -3,119 +3,79 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GPS Auto-Alert System</title>
+    <title>GPS Auto-Alert</title>
     <style>
-        :root { --primary: #2563eb; --danger: #ef4444; --success: #22c55e; --dark: #1e293b; }
+        :root { --primary: #2563eb; --danger: #ef4444; --success: #22c55e; }
         body { font-family: sans-serif; background: #f8fafc; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
-        .card { background: white; padding: 2rem; border-radius: 1rem; box-shadow: 0 10px 15px rgba(0,0,0,0.1); width: 90%; max-width: 400px; text-align: center; }
-        input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; font-size: 1rem; }
-        
-        /* Status Boxes */
-        .status-main { padding: 10px; border-radius: 5px; margin: 10px 0; font-weight: bold; background: #eee; transition: 0.3s; }
+        .card { background: white; padding: 2rem; border-radius: 1rem; box-shadow: 0 10px 15px rgba(0,0,0,0.1); width: 90%; max-width: 380px; text-align: center; }
+        input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; font-size: 1rem; text-align: center; }
+        .status { padding: 15px; border-radius: 8px; margin: 10px 0; font-weight: bold; background: #eee; }
         .active { background: #dcfce7; color: #166534; }
         .alarm { background: #fee2e2; color: #991b1b; animation: blink 1s infinite; border: 2px solid red; }
-        
-        .sub-status { font-size: 0.9rem; color: #64748b; margin-top: 5px; font-weight: bold; height: 20px; }
-        .text-danger { color: var(--danger); }
-        .text-success { color: var(--success); }
-
         @keyframes blink { 50% { opacity: 0.5; } }
-        button { width: 100%; padding: 15px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; margin-top: 10px; font-size: 1rem; }
-        .btn-start { background: var(--primary); color: white; }
+        button { width: 100%; padding: 15px; border: none; border-radius: 8px; background: var(--primary); color: white; font-weight: bold; cursor: pointer; }
     </style>
 </head>
 <body>
 
 <div class="card">
-    <h2>📍 GPS Auto-Bridge--</h2>
-    <p>Emergency Contact:</p>
-    <input type="tel" id="phoneInput" placeholder="Enter Mobile Number">
-    
-    <div id="statusBox" class="status-main">System: Waiting...</div>
-    <div id="detailStatus" class="sub-status">Ready to Monitor</div>
-    
-    <div style="text-align: left; font-family: monospace; font-size: 0.8rem; background: #1e293b; color: #38bdf8; padding: 10px; border-radius: 5px; margin: 15px 0;">
-        LAT: <span id="lat">0.0000</span> | LON: <span id="lon">0.0000</span>
+    <h2>📍 GPS Auto-Bridge</h2>
+    <input type="tel" id="phoneInput" placeholder="Enter Emergency Number">
+    <div id="statusBox" class="status">System: Waiting...</div>
+    <div id="detail" style="font-size: 0.8rem; margin-bottom: 10px; color: #64748b;">Ready to Monitor</div>
+    <div style="background: #1e293b; color: #38bdf8; padding: 10px; border-radius: 5px; font-family: monospace;">
+        LAT: <span id="lat">0.00</span> | LON: <span id="lon">0.00</span>
     </div>
-
-    <button class="btn-start" id="startBtn" onclick="startSystem()">ACTIVATE SYSTEM</button>
+    <button id="startBtn" onclick="startSystem()">ACTIVATE SYSTEM</button>
 </div>
 
 <script>
     const READ_KEY = "BXJ23XSPFDG0EAQO";
+    const WRITE_KEY = "MAEL0R34Y2GJK5MQ";
     const CHANNEL_ID = "3325366";
-    const WRITE_KEY = "BXJ23XSPFDG0EAQO"; 
 
-    let currentLat = 0, currentLon = 0;
-    let isMonitoring = false;
-
-    const statusBox = document.getElementById('statusBox');
-    const detailStatus = document.getElementById('detailStatus');
+    let lat = 0, lon = 0, isMonitoring = false;
 
     function startSystem() {
-        const phone = document.getElementById('phoneInput').value;
-        if(!phone) return alert("Please enter a phone number!");
+        const p = document.getElementById('phoneInput').value;
+        if(!p) return alert("Enter a phone number!");
         
         isMonitoring = true;
-        statusBox.innerText = "🛰️ MONITORING ACTIVE";
-        statusBox.className = "status-main active";
-        detailStatus.innerText = "Searching for signals...";
-        document.getElementById('startBtn').innerText = "SYSTEM RUNNING...";
+        document.getElementById('statusBox').innerText = "🛰️ MONITORING ACTIVE";
+        document.getElementById('statusBox').className = "status active";
         document.getElementById('startBtn').disabled = true;
 
-        // GPS Tracking
         navigator.geolocation.watchPosition(pos => {
-            currentLat = pos.coords.latitude;
-            currentLon = pos.coords.longitude;
-            document.getElementById('lat').innerText = currentLat.toFixed(4);
-            document.getElementById('lon').innerText = currentLon.toFixed(4);
-            fetch(`https://api.thingspeak.com/update?api_key=${WRITE_KEY}&field1=${currentLat}&field2=${currentLon}`);
+            lat = pos.coords.latitude; lon = pos.coords.longitude;
+            document.getElementById('lat').innerText = lat.toFixed(4);
+            document.getElementById('lon').innerText = lon.toFixed(4);
+            fetch(`https://api.thingspeak.com/update?api_key=${WRITE_KEY}&field1=${lat}&field2=${lon}`);
         }, null, { enableHighAccuracy: true });
 
-        setInterval(checkAccidentStatus, 4000);
+        setInterval(checkCloud, 4000);
     }
 
-    async function checkAccidentStatus() {
+    async function checkCloud() {
         if(!isMonitoring) return;
         try {
-            const res = await fetch(`https://api.thingspeak.com/channels/${CHANNEL_ID}/fields/3/last.json?api_key=${READ_KEY}&_=${new Date().getTime()}`);
+            const res = await fetch(`https://api.thingspeak.com/channels/${CHANNEL_ID}/fields/3/last.json?api_key=${READ_KEY}&_=${Date.now()}`);
             const data = await res.json();
-            if (data.field3 == "1") triggerAutoAlert();
-        } catch (e) { console.log("Waiting for cloud..."); }
-    }
-
-    function triggerAutoAlert() {
-        isMonitoring = false; 
-        
-        // 1. Display: Accident Detected
-        statusBox.innerText = "🚨 IMPACT DETECTED!";
-        statusBox.className = "status-main alarm";
-        detailStatus.innerText = "ACCIDENT DETECTED!";
-        detailStatus.className = "sub-status text-danger";
-
-        setTimeout(() => {
-            // 2. Display: Sending SMS
-            detailStatus.innerText = "SENDING SMS...";
-            
-            const phone = document.getElementById('phoneInput').value;
-            const mapLink = `https://www.google.com/maps?q=${currentLat},${currentLon}`;
-            const message = encodeURIComponent(`🚨 EMERGENCY! Accident detected. Location: ${mapLink}`);
-            
-            // Reset Cloud Field 3
-            fetch(`https://api.thingspeak.com/update?api_key=${WRITE_KEY}&field3=0`);
-
-            // Trigger SMS
-            window.location.href = `sms:${phone}?body=${message}`;
-
-            // 3. Display: SMS Sent (Updates after a small delay)
-            setTimeout(() => {
-                detailStatus.innerText = "✅ SMS SENT";
-                detailStatus.className = "sub-status text-success";
-            }, 3000);
-
-        }, 1500);
+            if (data.field3 == "1") {
+                isMonitoring = false;
+                document.getElementById('statusBox').className = "status alarm";
+                document.getElementById('statusBox').innerText = "🚨 IMPACT DETECTED!";
+                document.getElementById('detail').innerText = "SENDING SMS...";
+                
+                fetch(`https://api.thingspeak.com/update?api_key=${WRITE_KEY}&field3=0`);
+                
+                const link = `https://www.google.com/maps?q=${lat},${lon}`;
+                const msg = encodeURIComponent(`🚨 EMERGENCY! Accident at: ${link}`);
+                window.location.href = `sms:${document.getElementById('phoneInput').value}?body=${msg}`;
+                
+                setTimeout(() => { document.getElementById('detail').innerText = "✅ SMS SENT"; }, 3000);
+            }
+        } catch (e) {}
     }
 </script>
-
 </body>
 </html>
